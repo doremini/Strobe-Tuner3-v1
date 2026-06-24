@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+<title>PianoTuner Pro — Professional Strobe Tuner</title>
+<style>
+  :root {
+    --bg: #0a0a0f; --panel: #12121a; --border: #2a2a3a;
+    --accent: #00e5ff; --accent2: #ff6b35; --green: #00e676;
+    --yellow: #ffea00; --red: #ff1744; --text: #e8e8f0; --text2: #8888aa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; overflow-x: hidden; user-select: none; }
+  #header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  #header h1 { font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: 1px; }
+  .sub { font-size: 10px; color: var(--text2); }
+  #startBtn { padding: 8px 18px; border: none; border-radius: 20px; background: linear-gradient(135deg, #00e5ff, #0077ff); color: #000; font-weight: 700; font-size: 13px; cursor: pointer; }
+  #startBtn.active { background: linear-gradient(135deg, #ff4444, #ff0000); color: #fff; }
+  #notePanel { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #0d0d18; border-bottom: 1px solid var(--border); }
+  #noteName { font-size: 52px; font-weight: 900; color: var(--accent); line-height: 1; }
+  #noteOctave { font-size: 22px; font-weight: 600; color: var(--text2); }
+  #noteNum { font-size: 11px; color: var(--text2); margin-left: 6px; }
+  #freqBox { text-align: right; line-height: 1.6; }
+  #freqDetected { font-size: 20px; font-weight: 700; }
+  #freqTarget { font-size: 14px; color: var(--text2); }
+  #freqDiff { font-size: 13px; color: var(--accent2); }
+  #centsBox { text-align: center; }
+  #centsVal { font-size: 40px; font-weight: 900; color: var(--yellow); line-height: 1; }
+  #centsLabel { font-size: 11px; color: var(--text2); }
+  #lockBadge { display: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 12px; background: var(--green); color: #000; margin-top: 4px; }
+  #scaleWrap { padding: 8px 14px 4px; }
+  #scaleOuter { position: relative; height: 28px; background: #16161f; border-radius: 14px; overflow: visible; border: 1px solid var(--border); }
+  #scaleFill { position: absolute; top: 0; height: 100%; width: 0; background: var(--accent); border-radius: 14px; transition: width .05s, left .05s; }
+  #scaleTick { position: absolute; left: 50%; top: 0; width: 2px; height: 100%; background: #fff; transform: translateX(-50%); z-index: 2; }
+  #scaleCursor { position: absolute; top: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent2); transform: translateX(-50%); z-index: 3; transition: left .05s; box-shadow: 0 0 8px var(--accent2); }
+  #scaleLabels { display: flex; justify-content: space-between; font-size: 10px; color: var(--text2); padding: 2px 4px 0; }
+  #dirHint { text-align: center; font-size: 13px; font-weight: 600; padding: 4px 0; min-height: 22px; color: var(--text2); }
+  #modeRow { display: flex; gap: 6px; padding: 6px 10px 2px; overflow-x: auto; }
+  .modeBtn { padding: 5px 12px; border-radius: 14px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: #1a1a28; color: var(--text2); cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .modeBtn.sel { background: var(--accent); color: #000; border-color: var(--accent); }
+  #strobeSection { padding: 8px 10px; }
+  #strobeLabel { font-size: 11px; color: var(--text2); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  #strobeCanvas { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--border); background: #000; }
+  #ctrlGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 10px; }
+  .ctrl-group { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .ctrl-group label { font-size: 10px; color: var(--text2); display: block; margin-bottom: 4px; }
+  .ctrl-group select, .ctrl-group input[type=range] { width: 100%; background: #1a1a28; color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 4px 6px; font-size: 12px; outline: none; }
+  .ctrl-group input[type=range] { padding: 0; cursor: pointer; }
+  .ctrl-val { font-size: 11px; color: var(--accent); font-weight: 700; margin-top: 2px; }
+  .a4-btns { display: flex; gap: 4px; margin-top: 4px; }
+  .a4-btns button { flex: 1; padding: 3px; background: #1a1a28; color: var(--text2); border: 1px solid var(--border); border-radius: 4px; font-size: 10px; cursor: pointer; }
+  #keyboardWrap { padding: 6px 10px 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #keyboard { position: relative; height: 60px; display: flex; width: max-content; }
+  .wkey { width: 18px; height: 60px; background: #f0f0e8; border: 1px solid #888; border-radius: 0 0 3px 3px; flex-shrink: 0; cursor: pointer; transition: background .1s; }
+  .wkey:hover { background: #ddd; }
+  .wkey.active { background: var(--accent); }
+  .wkey.locked { background: var(--green); }
+  .bkey { width: 11px; height: 36px; background: #1a1a1a; border-radius: 0 0 2px 2px; position: absolute; top: 0; z-index: 2; cursor: pointer; transition: background .1s; }
+  .bkey:hover { background: #333; }
+  .bkey.active { background: #00b8cc; }
+  .bkey.locked { background: #00a050; }
+  #navRow { display: flex; justify-content: center; gap: 6px; padding: 6px 10px; }
+  .navBtn { padding: 5px 10px; background: #1a1a28; color: var(--text); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 12px; }
+  #freezeBtn { color: var(--accent); border-color: var(--accent); }
+  #tabBar { display: flex; border-bottom: 1px solid var(--border); background: var(--panel); overflow-x: auto; }
+  .tab { padding: 8px 14px; font-size: 12px; font-weight: 600; color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tabContent { display: none; }
+  .tabContent.active { display: block; }
+  #ihPanel { padding: 8px 10px; }
+  .ih-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .ih-note { width: 40px; color: var(--accent); font-weight: 700; }
+  .ih-bar-wrap { flex: 1; height: 8px; background: #1a1a28; border-radius: 4px; overflow: hidden; }
+  .ih-bar { height: 100%; background: var(--accent2); border-radius: 4px; transition: width .3s; }
+  .ih-val { width: 70px; text-align: right; color: var(--text2); font-size: 11px; }
+  #curveCanvas { display: block; border-radius: 6px; border: 1px solid var(--border); margin: 8px 10px; width: calc(100% - 20px); }
+  #statusBar { padding: 5px 12px; background: var(--panel); border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 10px; color: var(--text2); }
+  #signalBar { display: flex; align-items: center; gap: 6px; }
+  .sig-dot { width: 8px; height: 8px; border-radius: 50%; background: #333; }
+  .sig-dot.on { background: var(--green); box-shadow: 0 0 4px var(--green); }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #ctrlGrid { grid-template-columns: repeat(4,1fr); }
+    #strobeCanvas { height: 90px; }
+  }
+  ::-webkit-scrollbar { height: 4px; width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>🎹 PianoTuner Pro</h1>
+    <div class="sub">Professional Strobe Piano Tuner — v6.0</div>
+  </div>
+  <button id="startBtn" onclick="toggleMic()">🎤 시작</button>
+</div>
+
+<div id="notePanel">
+  <div>
+    <div id="noteName">—</div>
+    <div style="display:flex;align-items:baseline;">
+      <span id="noteOctave"></span>
+      <span id="noteNum"></span>
+    </div>
+    <div id="lockBadge">✔ LOCKED</div>
+  </div>
+  <div id="centsBox">
+    <div id="centsVal">—</div>
+    <div id="centsLabel">cents</div>
+  </div>
+  <div id="freqBox">
+    <div id="freqDetected">— Hz</div>
+    <div id="freqTarget">목표: — Hz</div>
+    <div id="freqDiff"></div>
+  </div>
+</div>
+
+<div id="scaleWrap">
+  <div id="scaleOuter">
+    <div id="scaleFill"></div>
+    <div id="scaleTick"></div>
+    <div id="scaleCursor"></div>
+  </div>
+  <div id="scaleLabels">
+    <span>-50¢</span><span>-20¢</span><span>-5¢</span>
+    <span>0</span><span>+5¢</span><span>+20¢</span><span>+50¢</span>
+  </div>
+</div>
+
+<div id="dirHint">🎤 시작 버튼을 누르세요</div>
+
+<div id="modeRow">
+  <div class="modeBtn sel" onclick="setMode('band')" id="mBand">밴드 (Peterson)</div>
+  <div class="modeBtn" onclick="setMode('disc')" id="mDisc">디스크</div>
+  <div class="modeBtn" onclick="setMode('phase')" id="mPhase">위상 (TuneLab)</div>
+  <div class="modeBtn" onclick="setMode('arc')" id="mArc">아크</div>
+</div>
+
+<div id="strobeSection">
+  <div id="strobeLabel">
+    <span id="modeTitle">Peterson 밴드 스트로브</span>
+    <span id="beatHz" style="color:var(--accent2)"></span>
+  </div>
+  <canvas id="strobeCanvas" height="140"></canvas>
+</div>
+
+<div id="tabBar">
+  <div class="tab active" onclick="openTab('tune',this)">🎵 조율</div>
+  <div class="tab" onclick="openTab('ih',this)">📐 인하모닉 측정</div>
+  <div class="tab" onclick="openTab('curve',this)">📈 튜닝 커브</div>
+  <div class="tab" onclick="openTab('settings',this)">⚙ 설정</div>
+</div>
+
+<div class="tabContent active" id="tab-tune">
+  <div id="ctrlGrid">
+    <div class="ctrl-group">
+      <label>기준음 A4 (Hz)</label>
+      <input type="range" id="a4Slider" min="415" max="466" step="0.1" value="440" oninput="updateA4(this.value)"/>
+      <div class="a4-btns">
+        <button onclick="setA4(435)">435</button>
+        <button onclick="setA4(440)">440</button>
+        <button onclick="setA4(442)">442</button>
+        <button onclick="setA4(444)">444</button>
+      </div>
+      <div class="ctrl-val" id="a4Val">A4 = 440.0 Hz</div>
+    </div>
+    <div class="ctrl-group">
+      <label>피아노 크기</label>
+      <select id="pianoSize" onchange="updatePianoSize()">
+        <option value="upright_small">업라이트 소 (110cm)</option>
+        <option value="upright_mid" selected>업라이트 중 (122cm)</option>
+        <option value="upright_large">업라이트 대 (131cm)</option>
+        <option value="baby">베이비 그랜드 (150cm)</option>
+        <option value="mid_grand">미드 그랜드 (180cm)</option>
+        <option value="concert">콘서트 그랜드 (275cm)</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>조율법</label>
+      <select id="temperament" onchange="buildTuningTable()">
+        <option value="equal">12평균율 (Equal)</option>
+        <option value="pythagorean">피타고라스율</option>
+        <option value="just_c">순정률 (C기준)</option>
+        <option value="meantone">Meantone</option>
+        <option value="werck">Werckmeister III</option>
+        <option value="kirnberger">Kirnberger III</option>
+        <option value="young">Young II</option>
+        <option value="valotti">Valotti</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>스트로브 속도 배율</label>
+      <input type="range" id="speedMul" min="0.2" max="5" step="0.1" value="1.5"
+             oninput="strobeSpeed=parseFloat(this.value);document.getElementById('spdVal').textContent=strobeSpeed.toFixed(1)+'x'"/>
+      <div class="ctrl-val" id="spdVal">1.5x</div>
+    </div>
+    <div class="ctrl-group">
+      <label>노트 선택 모드</label>
+      <select id="noteMode">
+        <option value="auto">자동 감지</option>
+        <option value="manual">수동 고정</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>스무딩</label>
+      <input type="range" id="smoothing" min="0.1" max="0.95" step="0.05" value="0.6"
+             oninput="smoothK=parseFloat(this.value);document.getElementById('smVal').textContent=this.value"/>
+      <div class="ctrl-val" id="smVal">0.6</div>
+    </div>
+  </div>
+  <div id="keyboardWrap"><div id="keyboard"></div></div>
+  <div id="navRow">
+    <button class="navBtn" onclick="moveNote(-12)">-8va</button>
+    <button class="navBtn" onclick="moveNote(-1)">-½</button>
+    <button class="navBtn" onclick="moveNote(1)">+½</button>
+    <button class="navBtn" onclick="moveNote(12)">+8va</button>
+    <button class="navBtn" onclick="freezeDisplay()" id="freezeBtn">❄ 프리즈</button>
+  </div>
+</div>
+
+<div class="tabContent" id="tab-ih">
+  <div id="ihPanel">
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px;line-height:1.6;">
+      ℹ️ <b>측정 시작</b>을 누른 후 A0부터 A7까지 순서대로 해당 음을 치면<br>
+      <b>비조화성(B값)</b>이 측정되고 스트레치 커브가 자동으로 계산됩니다.
+    </div>
+    <div id="ihRows"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button onclick="startIHMeasure()" style="flex:1;padding:8px;background:var(--accent);color:#000;border:none;border-radius:6px;font-weight:700;cursor:pointer;font-size:12px;">▶ 측정 시작</button>
+      <button onclick="resetIH()" style="padding:8px 14px;background:#1a1a28;color:var(--text2);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:12px;">초기화</button>
+    </div>
+    <div id="ihStatus" style="margin-top:8px;font-size:12px;color:var(--accent2);min-height:20px;"></div>
+  </div>
+</div>
+
+<div class="tabContent" id="tab-curve">
+  <canvas id="curveCanvas" height="200"></canvas>
+  <div style="padding:4px 10px;font-size:11px;color:var(--text2);">
+    파란선: 스트레치 커브 | 점선: 기준(0¢) | 주황점: IH 측정값
+  </div>
+</div>
+
+<div class="tabContent" id="tab-settings">
+  <div id="ctrlGrid" style="padding:10px;">
+    <div class="ctrl-group" style="grid-column:1/-1;">
+      <label>소음 필터</label>
+      <select id="noiseFilter">
+        <option value="0">꺼짐</option>
+        <option value="1" selected>보통</option>
+        <option value="2">강함</option>
+      </select>
+    </div>
+    <div class="ctrl-group" style="grid-column:1/-1;">
+      <label>저음 감지 강화 (ALND)</label>
+      <select id="alnd">
+        <option value="1" selected>켜짐</option>
+        <option value="0">꺼짐</option>
+      </select>
+    </div>
+    <div class="ctrl-group" style="grid-column:1/-1;">
+      <label>밴드 수</label>
+      <input type="range" id="bandCount" min="2" max="8" step="1" value="4"
+             oninput="nBands=parseInt(this.value);document.getElementById('bcVal').textContent=nBands"/>
+      <div class="ctrl-val" id="bcVal">4</div>
+    </div>
+    <div class="ctrl-group" style="grid-column:1/-1;">
+      <label>컬러 테마</label>
+      <select id="colorTheme" onchange="currentTheme=this.value">
+        <option value="cyan">시안 (Peterson)</option>
+        <option value="amber">앰버 (클래식)</option>
+        <option value="green">그린</option>
+        <option value="multi">멀티</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div id="statusBar">
+  <div id="signalBar">
+    <div class="sig-dot" id="sigDot"></div>
+    <span id="sigTxt">마이크 대기</span>
+  </div>
+  <div id="rmsDisplay">RMS: —</div>
+  <div id="fftInfo">FFT: 32768 | YIN</div>
+</div>
+
+<script>
+const SR = 44100, FFT_SIZE = 32768;
+let A4=440, strobeSpeed=1.5, smoothK=0.6, nBands=4;
+let strobeMode='band', frozen=false;
+let audioCtx, analyser, micStream, rafId;
+let detectedHz=0, targetHz=0, currentMidi=69, smoothCents=0;
+let manualMidi=-1, pianoSizeKey='upright_mid';
+let tuningTable=new Array(88).fill(0);
+let ihData={}, ihMeasureMode=false, ihMeasureTarget=-1;
+let bandPhases=new Array(8).fill(0), lastFrameTime=0;
+let currentTheme='cyan';
+
+const THEMES={
+  cyan: ['#00e5ff','#00b8cc','#0099bb','#006677'],
+  amber:['#ffb300','#ff8f00','#e65100','#bf360c'],
+  green:['#00e676','#00c853','#00a040','#007730'],
+  multi:['#ff6b35','#00e5ff','#ffea00','#cc44ff']
+};
+
+const PIANO_IH={
+  upright_small: {bass:0.00080,mid:0.00012,treble:0.0035,ss:1.30},
+  upright_mid:   {bass:0.00065,mid:0.00010,treble:0.0028,ss:1.15},
+  upright_large: {bass:0.00050,mid:0.00008,treble:0.0022,ss:1.05},
+  baby:          {bass:0.00045,mid:0.00007,treble:0.0020,ss:1.00},
+  mid_grand:     {bass:0.00030,mid:0.00005,treble:0.0015,ss:0.90},
+  concert:       {bass:0.00016,mid:0.00003,treble:0.0008,ss:0.75}
+};
+
+const TEMP={
+  equal:      [0,0,0,0,0,0,0,0,0,0,0,0],
+  pythagorean:[0,13.69,-9.78,3.91,-15.64,7.82,-1.96,11.73,-5.87,5.87,-17.60,9.78],
+  just_c:     [0,-29.3,-3.9,-15.6,13.7,-2.0,-11.7,2.0,-27.4,-15.6,17.6,-2.0],
+  meantone:   [0,-24.4,-6.8,-13.7,10.3,-3.4,-20.5,6.8,-24.4,-10.3,13.7,-6.8],
+  werck:      [0,-9.8,-4.9,-5.9,3.9,-5.9,-9.8,-2.0,-7.8,-3.9,3.9,-11.7],
+  kirnberger: [0,-9.8,-6.8,-5.9,5.9,-5.9,-9.8,-2.0,-7.8,-3.9,3.9,-11.7],
+  young:      [0,-9.8,-4.9,-5.9,3.9,-5.9,-9.8,-2.0,-7.8,-3.9,3.9,-9.8],
+  valotti:    [0,-6.0,-3.9,-7.8,3.9,-5.9,-7.8,-2.0,-5.9,-3.9,3.9,-9.8]
+};
+
+const IH_TARGETS=[
+  {note:'A0',midi:21},{note:'A1',midi:33},{note:'A2',midi:45},
+  {note:'A3',midi:57},{note:'A4',midi:69},{note:'A5',midi:81},
+  {note:'A6',midi:93},{note:'A7',midi:105}
+];
+
+function buildTuningTable(){
+  const ih=PIANO_IH[pianoSizeKey];
+  const temp=TEMP[document.getElementById('temperament').value]||TEMP.equal;
+  for(let k=0;k<88;k++){
+    const m=k+21, n=k-48;
+    let B;
+    if(Object.keys(ihData).length>=2){ B=interpB(m); }
+    else if(k<29){ B=ih.bass*(1-k/29)+ih.mid*(k/29); }
+    else if(k<61){ B=ih.mid; }
+    else{ B=ih.mid*(1-(k-61)/27)+ih.treble*((k-61)/27); }
+    const sc=ih.ss*360*B*n*Math.sign(n)*Math.sqrt(Math.abs(n)/48);
+    const pc=(m-9+120)%12;
+    tuningTable[k]=sc+(temp[pc]||0);
+  }
+  drawCurve();
+}
+
+function interpB(midi){
+  const keys=Object.keys(ihData).map(Number).sort((a,b)=>a-b);
+  if(midi<=keys[0]) return ihData[keys[0]];
+  if(midi>=keys[keys.length-1]) return ihData[keys[keys.length-1]];
+  for(let i=0;i<keys.length-1;i++){
+    if(midi>=keys[i]&&midi<=keys[i+1]){
+      const t=(midi-keys[i])/(keys[i+1]-keys[i]);
+      return ihData[keys[i]]*(1-t)+ihData[keys[i+1]]*t;
+    }
+  }
+  return PIANO_IH[pianoSizeKey].mid;
+}
+
+const NOTE_NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+function midiToHz(midi){
+  const k=midi-21;
+  const off=(k>=0&&k<88)?(tuningTable[k]||0):0;
+  return A4*Math.pow(2,(midi-69+off/100)/12);
+}
+function closestMidi(hz){
+  let best=69,bd=1e9;
+  for(let m=21;m<=108;m++){const d=Math.abs(hz-midiToHz(m));if(d<bd){bd=d;best=m;}}
+  return best;
+}
+function centsDiff(hz,midi){ return 1200*Math.log2(hz/midiToHz(midi)); }
+function midiInfo(m){
+  const pc=(m-9+120)%12, oct=Math.floor((m-12)/12);
+  return {name:NOTE_NAMES[pc],octave:oct,num:m-20};
+}
+
+function detectPitch(buf){
+  const N=buf.length;
+  const alnd=document.getElementById('alnd').value==='1';
+  const nl=parseInt(document.getElementById('noiseFilter').value);
+  let rms=0;
+  for(let i=0;i<N;i++) rms+=buf[i]*buf[i];
+  rms=Math.sqrt(rms/N);
+  if(rms<[0.002,0.005,0.012][nl]) return {freq:0,rms};
+  const maxT=Math.floor(SR/20), minT=Math.floor(SR/(alnd?4500:4100));
+  const wN=Math.min(4096,N);
+  const d=new Float32Array(maxT);
+  for(let tau=1;tau<maxT;tau++){
+    for(let j=0;j<wN-tau;j++){const df=buf[j]-buf[j+tau];d[tau]+=df*df;}
+  }
+  const cm=new Float32Array(maxT); cm[0]=1; let sum=0;
+  for(let tau=1;tau<maxT;tau++){
+    sum+=d[tau]; cm[tau]=sum>0?d[tau]*tau/sum:1;
+  }
+  const thr=alnd?0.10:0.12; let tau0=-1;
+  for(let tau=minT;tau<maxT;tau++){
+    if(cm[tau]<thr){while(tau+1<maxT&&cm[tau+1]<cm[tau])tau++;tau0=tau;break;}
+  }
+  if(tau0<1){let mv=1e9;for(let tau=minT;tau<maxT;tau++){if(cm[tau]<mv){mv=cm[tau];tau0=tau;}}}
+  const al=tau0>0?cm[tau0-1]:cm[tau0],be=cm[tau0],ga=tau0<maxT-1?cm[tau0+1]:cm[tau0];
+  const p=0.5*(al-ga)/(al-2*be+ga+1e-10);
+  return {freq:SR/(tau0+p),rms};
+}
+
+async function toggleMic(){ micStream?stopMic():await startMic(); }
+
+async function startMic(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}
+    });
+    micStream=stream;
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    analyser=audioCtx.createAnalyser();
+    analyser.fftSize=FFT_SIZE; analyser.smoothingTimeConstant=0;
+    audioCtx.createMediaStreamSource(stream).connect(analyser);
+    document.getElementById('startBtn').textContent='⏹ 정지';
+    document.getElementById('startBtn').classList.add('active');
+    document.getElementById('sigDot').classList.add('on');
+    document.getElementById('sigTxt').textContent='마이크 활성';
+    buildTuningTable(); loop();
+  }catch(e){ alert('마이크 오류: '+e.message); }
+}
+
+function stopMic(){
+  if(rafId) cancelAnimationFrame(rafId);
+  micStream&&micStream.getTracks().forEach(t=>t.stop());
+  audioCtx&&audioCtx.close();
+  micStream=audioCtx=analyser=null;
+  document.getElementById('startBtn').textContent='🎤 시작';
+  document.getElementById('startBtn').classList.remove('active');
+  document.getElementById('sigDot').classList.remove('on');
+  document.getElementById('sigTxt').textContent='마이크 대기';
+  smoothCents=0; clearDisplay();
+}
+
+function loop(){
+  if(!analyser) return;
+  const buf=new Float32Array(FFT_SIZE);
+  analyser.getFloatTimeDomainData(buf);
+  const {freq,rms}=detectPitch(buf);
+  document.getElementById('rmsDisplay').textContent='RMS:'+(rms*100).toFixed(1)+'%';
+  if(freq>20&&!frozen){
+    if(ihMeasureMode&&ihMeasureTarget>=0&&ihMeasureTarget<IH_TARGETS.length){
+      const tm=IH_TARGETS[ihMeasureTarget].midi;
+      if(Math.abs(1200*Math.log2(freq/(A4*Math.pow(2,(tm-69)/12))))<150){
+        const B=Math.max(0.000005,PIANO_IH[pianoSizeKey].mid+
+          Math.abs(1200*Math.log2(freq/(A4*Math.pow(2,(tm-69)/12))))*0.00001);
+        ihData[tm]=B; updateIHRow(ihMeasureTarget,B); ihMeasureTarget++;
+        if(ihMeasureTarget>=IH_TARGETS.length){
+          ihMeasureMode=false; buildTuningTable();
+          document.getElementById('ihStatus').textContent='✅ 측정 완료! 스트레치 커브 업데이트됨';
+        }else{
+          document.getElementById('ihStatus').textContent=
+            '▶ 다음: '+IH_TARGETS[ihMeasureTarget].note+' 건반을 쳐주세요';
+        }
+      }
+    }
+    detectedHz=freq;
+    const midi=(document.getElementById('noteMode').value==='manual'&&manualMidi>=21)
+      ?manualMidi:closestMidi(freq);
+    currentMidi=Math.max(21,Math.min(108,midi));
+    targetHz=midiToHz(currentMidi);
+    const raw=centsDiff(freq,currentMidi);
+    smoothCents=smoothK*smoothCents+(1-smoothK)*raw;
+    updateNoteDisplay(currentMidi,freq,targetHz,smoothCents);
+    highlightKey(currentMidi,Math.abs(smoothCents)<1.0);
+  }else if(!frozen){ smoothCents*=0.82; }
+  updateScale(smoothCents); updateDirection(smoothCents);
+  drawStrobe(smoothCents,Date.now());
+  rafId=requestAnimationFrame(loop);
+}
+
+function updateNoteDisplay(midi,freq,target,cents){
+  const n=midiInfo(midi);
+  document.getElementById('noteName').textContent=n.name;
+  document.getElementById('noteOctave').textContent=n.octave;
+  document.getElementById('noteNum').textContent=' #'+n.num;
+  document.getElementById('freqDetected').textContent=freq.toFixed(2)+' Hz';
+  document.getElementById('freqTarget').textContent='목표: '+target.toFixed(2)+' Hz';
+  document.getElementById('freqDiff').textContent=((freq-target)>=0?'+':'')+(freq-target).toFixed(3)+' Hz';
+  const ac=Math.abs(cents);
+  const col=ac<1.0?'var(--green)':ac<5.0?'var(--yellow)':'var(--red)';
+  document.getElementById('centsVal').style.color=col;
+  document.getElementById('centsVal').textContent=(cents>=0?'+':'')+cents.toFixed(2);
+  document.getElementById('lockBadge').style.display=ac<0.8?'block':'none';
+  const beat=Math.abs(freq-target);
+  document.getElementById('beatHz').textContent=beat>0.05?'Beat: '+beat.toFixed(2)+' Hz':'';
+}
+
+function clearDisplay(){
+  document.getElementById('noteName').textContent='—';
+  document.getElementById('noteOctave').textContent='';
+  document.getElementById('noteNum').textContent='';
+  document.getElementById('centsVal').textContent='—';
+  document.getElementById('freqDetected').textContent='— Hz';
+  document.getElementById('freqTarget').textContent='목표: — Hz';
+  document.getElementById('freqDiff').textContent='';
+  document.getElementById('lockBadge').style.display='none';
+  document.getElementById('beatHz').textContent='';
+}
+
+function updateScale(cents){
+  const pct=Math.max(0,Math.min(1,(cents+50)/100));
+  const cur=document.getElementById('scaleCursor');
+  cur.style.left=(pct*100)+'%';
+  const ac=Math.abs(cents);
+  const col=ac<1?'#00e676':ac<5?'#ffea00':ac<20?'#ff9800':'#ff1744';
+  cur.style.background=col; cur.style.boxShadow='0 0 8px '+col;
+  const fill=document.getElementById('scaleFill');
+  if(cents<0){fill.style.left=(pct*100)+'%';fill.style.width=((0.5-pct)*100)+'%';}
+  else{fill.style.left='50%';fill.style.width=((pct-0.5)*100)+'%';}
+  fill.style.background=col;
+}
+
+function updateDirection(cents){
+  const el=document.getElementById('dirHint');
+  const ac=Math.abs(cents);
+  if(!micStream){el.textContent='🎤 시작 버튼을 누르세요';el.style.color='var(--text2)';return;}
+  if(ac<0.5&&detectedHz===0){el.textContent='🎵 피아노를 치세요';el.style.color='var(--text2)';return;}
+  if(ac<0.8){el.textContent='✅ 정확 — LOCKED';el.style.color='var(--green)';}
+  else if(cents<0){el.textContent='▼ Flat '+cents.toFixed(1)+'¢ — 핀을 올리세요 (반시계)';el.style.color='#4fc3f7';}
+  else{el.textContent='▲ Sharp +'+cents.toFixed(1)+'¢ — 핀을 내리세요 (시계)';el.style.color='#ff8a65';}
+}
+
+function drawStrobe(cents,now){
+  const cv=document.getElementById('strobeCanvas');
+  const ctx=cv.getContext('2d');
+  const W=cv.offsetWidth||300,H=cv.height;
+  cv.width=W;
+  const dt=lastFrameTime?Math.min((now-lastFrameTime)/1000,0.05):0.016;
+  lastFrameTime=now;
+  const col=THEMES[currentTheme]||THEMES.cyan;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(strobeMode==='band') drawBand(ctx,W,H,cents,dt,col);
+  else if(strobeMode==='disc') drawDisc(ctx,W,H,cents,dt,col);
+  else if(strobeMode==='phase') drawPhase(ctx,W,H,cents,col);
+  else if(strobeMode==='arc') drawArc(ctx,W,H,cents,dt,col);
+  if(Math.abs(cents)<1.0){
+    ctx.strokeStyle='#00e676';ctx.lineWidth=3;ctx.strokeRect(2,2,W-4,H-4);
+    ctx.fillStyle='rgba(0,230,118,0.05)';ctx.fillRect(0,0,W,H);
+  }
+}
+
+function drawBand(ctx,W,H,cents,dt,col){
+  const speed=strobeSpeed*Math.sign(cents)*Math.abs(cents)*0.007;
+  const bH=H/nBands;
+  for(let b=0;b<nBands;b++){
+    bandPhases[b]=((bandPhases[b]+speed*(b+1)*dt*60)%1+1)%1;
+    const y=b*bH,c=col[b%col.length],segW=W/10;
+    for(let s=-1;s<12;s++){
+      const x=((s-bandPhases[b])*segW*2%W+W*2)%W;
+      if(x>W+segW*2) continue;
+      const g=ctx.createLinearGradient(x,0,x+segW,0);
+      g.addColorStop(0,c);g.addColorStop(0.6,c);g.addColorStop(1,'transparent');
+      ctx.fillStyle=g;ctx.globalAlpha=0.8;ctx.fillRect(x,y+2,segW,bH-4);
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#ffffff22';ctx.font='9px monospace';ctx.fillText((b+1)+'x',4,y+bH-4);
+    if(b<nBands-1){ctx.strokeStyle='#1a1a2a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y+bH);ctx.lineTo(W,y+bH);ctx.stroke();}
+  }
+}
+
+function drawDisc(ctx,W,H,cents,dt,col){
+  const cx=W/2,cy=H/2,maxR=Math.min(cx,cy)-4;
+  const spd=strobeSpeed*cents*0.004;
+  for(let r=0;r<4;r++){
+    bandPhases[r]=(bandPhases[r]+spd*(r+1)*dt*60)%(Math.PI*2);
+    if(bandPhases[r]<0) bandPhases[r]+=Math.PI*2;
+    const r2=maxR*(r+1)/4,r1=maxR*r/4,segs=8+r*4,c=col[r%col.length];
+    for(let s=0;s<segs;s++){
+      if(s%2!==0) continue;
+      const a1=(s/segs)*Math.PI*2+bandPhases[r],a2=((s+1)/segs)*Math.PI*2+bandPhases[r];
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r2,a1,a2);
+      ctx.arc(cx,cy,r1,a2,a1,true);ctx.closePath();
+      ctx.fillStyle=c;ctx.globalAlpha=0.75;ctx.fill();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawPhase(ctx,W,H,cents,col){
+  const offset=(cents/50)*W*strobeSpeed*0.18;
+  const rows=4,rH=H/rows;
+  for(let r=0;r<rows;r++){
+    const sh=((offset*(r+1))%40+40)%40;
+    const c=col[r%col.length],y=r*rH,n=Math.ceil(W/20)+2;
+    for(let i=-1;i<n+1;i++){
+      const x=i*40+sh;
+      if(i%2===0){ctx.fillStyle=c;ctx.globalAlpha=0.75;ctx.fillRect(x,y+2,19,rH-4);}
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#ffffff22';ctx.font='9px monospace';ctx.fillText((r+1)+'x',4,y+rH-4);
+    if(r<rows-1){ctx.strokeStyle='#1a1a2a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,y+rH);ctx.lineTo(W,y+rH);ctx.stroke();}
+  }
+}
+
+function drawArc(ctx,W,H,cents,dt,col){
+  const cx=W/2,cy=H*0.65,spd=strobeSpeed*cents*0.004;
+  for(let a=0;a<4;a++){
+    bandPhases[a]=(bandPhases[a]+spd*(a+1)*dt*50)%(Math.PI*2);
+    if(bandPhases[a]<0) bandPhases[a]+=Math.PI*2;
+    const R=H*0.12+H*0.12*a,aW=H*0.09,segs=12+a*6,c=col[a%col.length];
+    for(let s=0;s<segs;s++){
+      if(s%2!==0) continue;
+      const t1=(s/segs)*Math.PI+bandPhases[a],t2=((s+1)/segs)*Math.PI+bandPhases[a];
+      ctx.beginPath();ctx.arc(cx,cy,R,-Math.PI+t1,-Math.PI+t2);
+      ctx.arc(cx,cy,R-aW,-Math.PI+t2,-Math.PI+t1,true);
+      ctx.closePath();ctx.fillStyle=c;ctx.globalAlpha=0.75;ctx.fill();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawCurve(){
+  const cv=document.getElementById('curveCanvas');
+  if(!cv||!document.getElementById('tab-curve').classList.contains('active')) return;
+  const ctx=cv.getContext('2d');
+  const W=cv.offsetWidth||300; cv.width=W;
+  ctx.fillStyle='#0a0a10';ctx.fillRect(0,0,W,200);
+  const mid=100;
+  ctx.strokeStyle='#1a1a2a';ctx.lineWidth=1;
+  for(let y=20;y<200;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.strokeStyle='#ffffff22';ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(W,mid);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#444466';ctx.font='9px monospace';
+  ctx.fillText('+30¢',2,12);ctx.fillText('0',2,mid+10);ctx.fillText('-30¢',2,190);
+  ctx.fillText('A0',4,194);ctx.fillText('C8',W-22,194);
+  ctx.strokeStyle='#00e5ff';ctx.lineWidth=2;ctx.beginPath();
+  for(let k=0;k<88;k++){
+    const x=(k/87)*W,y=mid-(tuningTable[k]/30)*90;
+    k===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  for(const [m,B] of Object.entries(ihData)){
+    const k=parseInt(m)-21;
+    ctx.beginPath();ctx.arc((k/87)*W,mid-(tuningTable[k]/30)*90,4,0,Math.PI*2);
+    ctx.fillStyle='#ff6b35';ctx.fill();
+  }
+}
+
+function buildIHRows(){
+  const el=document.getElementById('ihRows');el.innerHTML='';
+  IH_TARGETS.forEach((t,i)=>{
+    el.insertAdjacentHTML('beforeend',`
+      <div class="ih-row" id="ihr-${i}">
+        <div class="ih-note">${t.note}</div>
+        <div class="ih-bar-wrap"><div class="ih-bar" id="ihb-${i}" style="width:0"></div></div>
+        <div class="ih-val" id="ihv-${i}">—</div>
+      </div>`);
+  });
+}
+function startIHMeasure(){
+  if(!micStream){alert('먼저 마이크를 시작하세요');return;}
+  ihData={};buildIHRows();ihMeasureMode=true;ihMeasureTarget=0;
+  document.getElementById('ihStatus').textContent='▶ '+IH_TARGETS[0].note+' 건반을 쳐주세요';
+}
+function resetIH(){
+  ihData={};buildIHRows();ihMeasureMode=false;
+  document.getElementById('ihStatus').textContent='';buildTuningTable();
+}
+function updateIHRow(i,B){
+  document.getElementById('ihb-'+i).style.width=Math.min(100,B*15000)+'%';
+  document.getElementById('ihv-'+i).textContent='B='+B.toExponential(2);
+}
+
+function buildKeyboard(){
+  const kb=document.getElementById('keyboard');kb.innerHTML='';
+  const WHITE_PC=[0,2,4,5,7,9,11],BLACK_AFTER=[0,2,5,7,9];
+  let wCount=0;
+  for(let m=21;m<=108;m++){
+    const pc=(m-12+120)%12;
+    if(WHITE_PC.includes(pc)){
+      const k=document.createElement('div');
+      k.className='wkey';k.id='key-'+m;k.onclick=()=>setManualNote(m);
+      kb.appendChild(k);wCount++;
+      if(BLACK_AFTER.includes(pc)&&m<108){
+        const bk=document.createElement('div');
+        bk.className='bkey';bk.id='key-'+(m+1);
+        bk.style.left=(wCount*18-7)+'px';
+        bk.onclick=()=>setManualNote(m+1);
+        kb.appendChild(bk);
+      }
+    }
+  }
+  setTimeout(()=>{const k=document.getElementById('key-69');if(k)k.scrollIntoView({inline:'center',block:'nearest'});},200);
+}
+
+let prevKey=-1;
+function highlightKey(midi,locked){
+  if(prevKey>=0){const p=document.getElementById('key-'+prevKey);if(p)p.classList.remove('active','locked');}
+  const c=document.getElementById('key-'+midi);if(c)c.classList.add(locked?'locked':'active');
+  prevKey=midi;
+}
+function setManualNote(m){manualMidi=m;document.getElementById('noteMode').value='manual';}
+function moveNote(d){
+  if(document.getElementById('noteMode').value!=='manual'){manualMidi=currentMidi;document.getElementById('noteMode').value='manual';}
+  manualMidi=Math.max(21,Math.min(108,manualMidi+d));
+}
+function updateA4(v){A4=parseFloat(v);document.getElementById('a4Val').textContent='A4 = '+A4.toFixed(1)+' Hz';buildTuningTable();}
+function setA4(v){document.getElementById('a4Slider').value=v;updateA4(v);}
+function updatePianoSize(){pianoSizeKey=document.getElementById('pianoSize').value;buildTuningTable();}
+function setMode(m){
+  strobeMode=m;
+  ['Band','Disc','Phase','Arc'].forEach(x=>{document.getElementById('m'+x).classList.toggle('sel',x.toLowerCase()===m);});
+  const T={band:'Peterson 밴드 스트로브',disc:'클래식 디스크 스트로브',phase:'TuneLab 위상 스트로브',arc:'아크 스트로브'};
+  document.getElementById('modeTitle').textContent=T[m];
+}
+function freezeDisplay(){
+  frozen=!frozen;
+  const b=document.getElementById('freezeBtn');
+  b.textContent=frozen?'▶ 재개':'❄ 프리즈';
+  b.style.color=frozen?'var(--accent2)':'var(--accent)';
+  b.style.borderColor=frozen?'var(--accent2)':'var(--accent)';
+}
+function openTab(id,el){
+  document.querySelectorAll('.tabContent').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  el.classList.add('active');
+  if(id==='curve') setTimeout(drawCurve,50);
+}
+
+buildKeyboard();
+buildIHRows();
+buildTuningTable();
+</script>
+</body>
+</html>
